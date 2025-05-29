@@ -6,10 +6,10 @@ The repeated logic for testing a command line application can be extracted into 
 
 ## Concepts - In relation to command line applications
 - **Externally verifiable behavior from the perspective of the users**: The externally verifiable behavior of something that is a command line utility is what is created (like a file or directory) or the text that it prints out.
-  - The behavior from the perspective of an external user is the output in relation to what they put into it (like the behavior of a function from the perspective of an external user).
+  - The behavior from the perspective of an external user is the output in relation to what they put into it (like the behavior of a function from the perspective of an external user). A scenario can be that they search for JPEG files in a directory and find ones that are in it.
 - **Language of the problem domain**: The language of the problem domain is relational to a description of what the utility should be able to do i.e. recursively search a directory for files and print out the paths, along with what it is not supposed to do e.g. print out non-jpeg files like pngs.
-- The pragmatic part of an acceptance test is that their purpose is to deem an application fit for release, and provide an automated definition of done for the features, i.e. if the acceptance tests for a feature pass then the feature is done, and if they pass when ran from a production like environment then the binary is fit for release.
-- The pragmatic part of the DSL is that it should make it easy to script scenarios, i.e. anything repeatable that is required to do in each test.
+- **Automated Definition of Done**: The pragmatic part of an acceptance test is that their purpose is to deem an application fit for release, and provide an automated definition of done for the features, i.e. if the acceptance tests for a feature pass then the feature is done, and if they pass when ran from a production like environment then the binary is fit for release.
+- **The DSL should make it easy to script scenarios**: The pragmatic part of the DSL is that it should make it easy to script scenarios, i.e. anything repeatable that is required to do in each test.
 
 
 ## Example 1 - JPEG Hunting Application

@@ -11,11 +11,59 @@ The repeated logic for testing a command line application can be extracted into 
 - **Automated Definition of Done**: The pragmatic part of an acceptance test is that their purpose is to deem an application fit for release, and provide an automated definition of done for the features, i.e. if the acceptance tests for a feature pass then the feature is done, and if they pass when ran from a production like environment then the binary is fit for release.
 - **The DSL should make it easy to script scenarios**: The pragmatic part of the DSL is that it should make it easy to script scenarios, i.e. anything repeatable that is required to do in each test.
 
+### Full Examples of Pattern
 
-## Example 1 - JPEG Hunting Application
+This page is dedicated to a mix of the theory behind this and our approach to it for acceptance testing command line applications. These are complete examples of acceptance test base classes, DSL objects, and more architecture in action. Code that is already in this repository will not be featured.
+
+#### Example 1 - JPEG Hunting Application
 An example of using the DSL pattern in writing an acceptance test for a command line application. The object takes care of the common task of creating a temporary directory and placing jpeg files in them, as well as 
-### 
+#### jpeghunt_bdd/dsl.py
 ```py
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+def _get_sample_file_path(file_name: str):
+    file_path = os.path.join(os.path.dirname(__file__), "sample_files", file_name)
+    return file_path
+
+class DSLTemporaryDirectory:
+    def __init__(self):
+        self._temp_dir = tempfile.TemporaryDirectory()
+        # ^ will be automatically cleaned up on its own garbage collection
+
+    @property
+    def path(self) -> str:
+        return self._temp_dir.name
+
+    def get_absolute_path(self, file_name: str) -> str:
+        return os.path.join(self._temp_dir.name, file_name)
+
+    def place_a_jpeg_file_in_directory(self, file_name: str):
+        shutil.copyfile(_get_sample_file_path("sample.jpeg"), self.get_absolute_path(file_name))
+
+    def place_non_jpeg_file(self, file_name: str):
+        # just creates an empty file in this implementation
+        Path(self.get_absolute_path(file_name)).touch()
+
+class DSL:
+    """
+    The purpose of the DSL is to make it easy to script scenarios.
+    """
+
+    def make_temporary_directory(self) -> DSLTemporaryDirectory:
+        return DSLTemporaryDirectory()
+
+```
+#### jpeghunt_bdd/test_case.py
+```py
+from .dsl import DSL
+from requiem_testing.experimental.envparse import StrictEnvironmentParser
+from requiem_testing.experimental.framework import parse_command_from_normal_command_string
+from requiem_testing.experimental.framework import CommandLineAcceptanceTestCase, CommandLineConfiguration
+
+
 class JPEGHuntAcceptanceTestCase(CommandLineAcceptanceTestCase):
     dsl: DSL
     def configure_envparse(self, parser: StrictEnvironmentParser) -> None:
@@ -25,7 +73,11 @@ class JPEGHuntAcceptanceTestCase(CommandLineAcceptanceTestCase):
         self.dsl = DSL()
         start_command_base = parse_command_from_normal_command_string(self.environment_parser.get_arguments()["start_command_base"])
         return CommandLineConfiguration(start_command_base)
+
+    def _create_sample_jpeg_file_in_directory(self, directory: str, file_name: str) -> None:
+        raise NotImplementedError
 ```
+#### tests/acceptance/test_directory_search.py
 ```py
 from jpeghunt_bdd.test_case import JPEGHuntAcceptanceTestCase
 
@@ -44,10 +96,39 @@ class TestSearchingDirectoryForJpegPhotos(JPEGHuntAcceptanceTestCase):
         execution_result.assert_has_line(temp_directory.get_absolute_path("file_two.jpeg"))
         execution_result.assert_has_exact_number_of_lines(2)
 ```
+#### jpeghunt.py
+```py
+import sys
+from pathlib import Path
 
+def has_jpeg_signature(file_path: str | Path) -> bool:
+    with open(file_path, "rb") as f:
+        first_three_bytes = f.read(3)
+        return first_three_bytes == b"\xff\xd8\xff"
+
+search_directory = Path(sys.argv[1])
+for filepath in search_directory.glob("*"):
+    if has_jpeg_signature(filepath):
+        print(filepath)
+```
+### tox.ini
+```
+[testenv]
+basepython = python3.13
+
+[testenv:acceptance-python]
+deps =
+    pytest
+    -r requirements.txt
+    -r requirements.testing.txt
+commands =
+    pytest tests/acceptance/
+set_env =
+    start_command_base={envpython} jpeghunt.py
+```
 ## Summary - Main
 
-The purpose of this page is to illustrate the simplest & most inherently technically focused application of an acceptance test, using a variation of this specific internal DSL pattern. Any repeatable behavior can be extracted into the DSL. Any cleanup can be added to the DSL object, in this case because this is python tempfile.TemporaryDirectory will get automatically cleaned upon garbage collection. 
+The purpose of this page is to illustrate the simplest & most inherently technically focused application of an acceptance test, using a variation of this specific internal DSL pattern. Any repeatable behavior can be extracted into the DSL. I've written this because even though this deviates from having other layers, the introduction of a DSL is quick and makes it easy to write acceptance test cases. Any cleanup can be added to the DSL object, in this case because this is python tempfile.TemporaryDirectory will get automatically cleaned upon garbage collection. 
 
 - The approach I've taken/will be taking is that when the acceptance test is more technical, the DSL should be from the perspective of someone who would manually test the application. The approach to manually testing a utility for searching a directory for JPEG files would be creating a directory, placing a jpeg file in it, executing the program with a path to that directory and verifying that the path to the JPEG file entered into it is shown there. 
   - Someone testing the application would have to create a temporary directory and then clean it up after -> The functionality of creating a temporary directory is extracted into the DSL, cleanup will after there in.
